@@ -158,6 +158,11 @@ class Chatbot:
                 name="semantic_search",
                 description="Perform intelligent semantic search across all salon data with personalized recommendations. Input should be a search query.",
                 func=self._semantic_search
+            ),
+            Tool(
+                name="get_project_summary",
+                description="Get a comprehensive summary of the salon project including business details, branches, services, products, and packages. Use this when the user asks for an overview or summary of the salon or project information.",
+                func=self._get_project_summary
             )
         ]
         return tools
@@ -1353,6 +1358,75 @@ class Chatbot:
             self.debug(f"Error in semantic search: {e}")
             return "I'm having trouble searching for information right now. Please try again in a moment."
     
+    def _get_project_summary(self, query: str = "") -> str:
+        """Fetch and format a comprehensive summary of the salon project information."""
+        try:
+            summary_data = self.salon.get_project_summary()
+
+            if not summary_data:
+                return "I'm unable to retrieve project information at this time. Please try again later."
+
+            lines = ["📊 **Project Summary**\n"]
+
+            # Salon Info
+            salon_info = summary_data.get("salon_info")
+            if salon_info:
+                name = salon_info.get("name") or salon_info.get("salonName", "N/A")
+                address = salon_info.get("address", "N/A")
+                phone = salon_info.get("phone") or salon_info.get("phoneNumber", "N/A")
+                lines.append(f"🏪 **Salon:** {name}")
+                lines.append(f"   📍 Address: {address}")
+                lines.append(f"   📞 Phone: {phone}")
+
+            # Branches
+            branches = summary_data.get("branches")
+            if branches:
+                branch_count = len(branches) if isinstance(branches, list) else "N/A"
+                lines.append(f"\n🌿 **Branches:** {branch_count} location(s)")
+                if isinstance(branches, list):
+                    for branch in branches[:5]:
+                        branch_name = branch.get("name") or branch.get("branchName", "Unknown")
+                        branch_address = branch.get("address", "")
+                        lines.append(f"   • {branch_name}" + (f" — {branch_address}" if branch_address else ""))
+                    if len(branches) > 5:
+                        lines.append(f"   ... and {len(branches) - 5} more")
+
+            # Services
+            services = summary_data.get("services")
+            if services:
+                service_count = len(services) if isinstance(services, list) else "N/A"
+                lines.append(f"\n💅 **Services:** {service_count} service(s) available")
+                if isinstance(services, list):
+                    for service in services[:5]:
+                        service_name = service.get("name") or service.get("serviceName", "Unknown")
+                        lines.append(f"   • {service_name}")
+                    if len(services) > 5:
+                        lines.append(f"   ... and {len(services) - 5} more")
+
+            # Products
+            products = summary_data.get("products")
+            if products:
+                product_count = len(products) if isinstance(products, list) else "N/A"
+                lines.append(f"\n🛍️ **Products:** {product_count} product(s) available")
+
+            # Packages
+            packages = summary_data.get("packages")
+            if packages:
+                package_count = len(packages) if isinstance(packages, list) else "N/A"
+                lines.append(f"\n🎁 **Packages:** {package_count} package(s) available")
+                if isinstance(packages, list):
+                    for pkg in packages[:3]:
+                        pkg_name = pkg.get("name") or pkg.get("packageName", "Unknown")
+                        lines.append(f"   • {pkg_name}")
+                    if len(packages) > 3:
+                        lines.append(f"   ... and {len(packages) - 3} more")
+
+            return "\n".join(lines)
+
+        except Exception as e:
+            self.debug(f"Error getting project summary: {e}")
+            return "I'm having trouble retrieving the project summary right now. Please try again in a moment."
+
     def get_suggestion(self, question: str) -> List[str]:
         """
         Generate contextual suggestions based on the user's question using Qdrant vector database.
@@ -1527,3 +1601,8 @@ def get_suggestion(question: str) -> List[str]:
 def cleanup_inactive_sessions(max_age_minutes: int = 30) -> int:
     """Clean up inactive booking sessions."""
     return langchain_chatbot.cleanup_inactive_sessions(max_age_minutes)
+
+
+def get_project_summary() -> str:
+    """Get a comprehensive summary of the salon project information."""
+    return langchain_chatbot._get_project_summary()
